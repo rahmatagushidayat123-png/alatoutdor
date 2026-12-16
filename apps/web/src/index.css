@@ -1,0 +1,33 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  color: #172018;
+  background: #f7f8f3;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+html { scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #bbd66b; outline-offset: 3px; }
+
+.nav-link { color: rgb(255 255 255 / .7); transition: color .2s ease; }
+.nav-link:hover { color: white; }
+.section-kicker { color: #6c8064; font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.field-label { display: grid; gap: .45rem; color: #53604f; font-size: .8rem; font-weight: 600; }
+.field-label input, .field-label select, .field-label textarea { width: 100%; border: 1px solid #d5ded1; border-radius: .75rem; background: white; padding: .75rem .85rem; color: #172018; font-size: .9rem; font-weight: 400; outline: none; transition: border-color .2s ease, box-shadow .2s ease; }
+.field-label input::placeholder, .field-label textarea::placeholder { color: #adb7aa; }
+.field-label input:focus, .field-label select:focus, .field-label textarea:focus { border-color: #7b9a5f; box-shadow: 0 0 0 3px rgb(187 214 107 / .2); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
