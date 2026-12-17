@@ -17,7 +17,8 @@ const PublicLayout = () => {
 
   const handleAuth = (mode) => {
     setAuthMode(mode);
-    setAuthOpen(true);
+    setAuthOpen(false);
+    navigate(mode === "register" ? "/register" : "/login");
   };
 
   const addToCart = (item) => {

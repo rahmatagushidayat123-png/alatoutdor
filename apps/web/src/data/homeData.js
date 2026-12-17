@@ -9,12 +9,12 @@ export const CATEGORY_LABELS = {
 
 // TODO: ganti dengan data dari API kamu
 export const SAMPLE_PRODUCTS = [
-  { id: 1, name: "Tenda Dome 4 Orang", category: "Tenda", tag: "Terlaris", price: 45000, stock: 8, image: "/products/tent.png" },
-  { id: 2, name: "Carrier 60L", category: "Carrier & Tas", tag: "Nyaman", price: 25000, stock: 12, image: "/products/carrier.png" },
-  { id: 3, name: "Sleeping Bag Polar", category: "Sleeping Bag", tag: "Hangat", price: 15000, stock: 0, image: "/products/sleeping-bag.png" },
-  { id: 4, name: "Kompor Portable + Gas", category: "Alat Masak", tag: "Praktis", price: 12000, stock: 15, image: "/products/stove.png" },
-  { id: 5, name: "Headlamp 300 Lumen", category: "Penerangan", tag: "Terang", price: 8000, stock: 20, image: "/products/headlamp.png" },
-  { id: 6, name: "Trekking Pole (sepasang)", category: "Aksesoris", tag: "Ringan", price: 10000, stock: 10, image: "/products/pole.png" },
+  { id: 1, name: "Tenda Dome 4 Orang", category: "Tenda", tag: "Terlaris", price: 45000, stock: 8, image: "/products/tenda-kap2.jpg" },
+  { id: 2, name: "Carrier 60L", category: "Carrier & Tas", tag: "Nyaman", price: 25000, stock: 12, image: "/products/tas.png" },
+  { id: 3, name: "Sleeping Bag Polar", category: "Sleeping Bag", tag: "Hangat", price: 15000, stock: 0, image: "/products/tent.png" },
+  { id: 4, name: "Kompor Portable + Gas", category: "Alat Masak", tag: "Praktis", price: 12000, stock: 15, image: "/products/kompor.jpg" },
+  { id: 5, name: "Headlamp 300 Lumen", category: "Penerangan", tag: "Terang", price: 8000, stock: 20, image: "/products/chair.png" },
+  { id: 6, name: "Trekking Pole (sepasang)", category: "Aksesoris", tag: "Ringan", price: 10000, stock: 10, image: "/products/treking%20pol.jpg" },
 ];
 
 export const PACKAGES = [

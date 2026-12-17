@@ -1,0 +1,14 @@
+pub mod addresses;
+pub mod auth;
+pub mod categories;
+pub mod equipment_units;
+pub mod equipments;
+pub mod inspections;
+pub mod payments;
+pub mod penalties;
+pub mod promos;
+pub mod refunds;
+pub mod rentals;
+pub mod reviews;
+pub mod users;
+pub mod webhooks;

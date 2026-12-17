@@ -1,21 +1,404 @@
 // use prisma-8
+// Kontrak data penyewaan alat camping + payment gateway (PostgreSQL)
 
-model User {
-  id        Int                @id @default(autoincrement())
-  email     String             @unique
-  username  String?
-  name      String?
-  posts     Post[]
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+types {
+  Rupiah = Decimal(precision: 14, scale: 2)
 }
 
-model Post {
-  id        Int                @id @default(autoincrement())
-  title     String
-  content   String?
-  author    User               @relation(fields: [authorId], references: [id])
-  authorId  Int
-  createdAt DateTime           @default(now()) @onCreate(now())
-  updatedAt temporal.UpdatedAt
+// ───────────── ENUM ─────────────
+
+enum UserRole {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum UnitStatus {
+  AVAILABLE
+  RENTED
+  MAINTENANCE
+  DAMAGED
+  LOST
+  RETIRED
+}
+
+enum RentalStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  PICKED_UP
+  RETURNED
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum FulfillmentMethod {
+  PICKUP
+  DELIVERY
+}
+
+enum PaymentProvider {
+  MIDTRANS
+  XENDIT
+  DOKU
+  MANUAL
+}
+
+enum PaymentMethod {
+  VIRTUAL_ACCOUNT
+  QRIS
+  EWALLET
+  CREDIT_CARD
+  RETAIL_OUTLET
+  BANK_TRANSFER
+  CASH
+}
+
+enum PaymentPurpose {
+  RENTAL_FEE     // sewa (+ ongkir)
+  DEPOSIT        // uang jaminan
+  FULL           // sewa + deposit sekaligus
+  PENALTY        // denda telat / rusak / hilang
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  CANCELLED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum RefundStatus {
+  REQUESTED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
+enum PenaltyType {
+  LATE
+  DAMAGE
+  LOSS
+  CLEANING
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+// ───────────── PENGGUNA ─────────────
+
+model User {
+  id           Uuid     @id @onCreate(uuid(7))
+  name         String
+  email        String   @unique
+  phone        String   @unique
+  passwordHash String
+  role         UserRole @default(CUSTOMER)
+  isVerified   Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  createdAt    temporal.CreatedAt
+  updatedAt    temporal.UpdatedAt
+
+  addresses   Address[]
+  rentals     Rental[]
+  reviews     Review[]
+  inspections Inspection[]
+
+  @@map("users")
+}
+
+model Address {
+  id            Uuid    @id @onCreate(uuid(7))
+  userId        Uuid
+  label         String
+  recipientName String
+  phone         String
+  street        String
+  city          String
+  province      String
+  postalCode    String
+  isDefault     Boolean @default(false)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rentals Rental[]
+
+  @@map("addresses")
+}
+
+// ───────────── KATALOG ─────────────
+
+model Category {
+  id          Uuid    @id @onCreate(uuid(7))
+  name        String  @unique
+  slug        String  @unique
+  description String?
+
+  equipments Equipment[]
+
+  @@map("categories")
+}
+
+model Equipment {
+  id              Uuid    @id @onCreate(uuid(7))
+  categoryId      Uuid
+  name            String
+  slug            String  @unique
+  brand           String?
+  description     String?
+  pricePerDay     Rupiah
+  depositAmount   Rupiah  @default(0)
+  lateFeePerDay   Rupiah  @default(0)
+  replacementCost Rupiah  @default(0)
+  isActive        Boolean @default(true)
+  createdAt       temporal.CreatedAt
+  updatedAt       temporal.UpdatedAt
+
+  category Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images   EquipmentImage[]
+  units    EquipmentUnit[]
+  items    RentalItem[]
+  reviews  Review[]
+
+  @@map("equipments")
+}
+
+model EquipmentImage {
+  id          Uuid    @id @onCreate(uuid(7))
+  equipmentId Uuid
+  url         String
+  isPrimary   Boolean @default(false)
+  sortOrder   Int     @default(0)
+
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@map("equipment_images")
+}
+
+// Satu baris = satu barang fisik. Stok = jumlah unit.
+model EquipmentUnit {
+  id          Uuid       @id @onCreate(uuid(7))
+  equipmentId Uuid
+  code        String     @unique
+  status      UnitStatus @default(AVAILABLE)
+  notes       String?
+
+  equipment   Equipment        @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  assignments RentalItemUnit[]
+
+  @@index([equipmentId, status])
+  @@map("equipment_units")
+}
+
+// ───────────── PENYEWAAN ─────────────
+
+model Promo {
+  id             Uuid         @id @onCreate(uuid(7))
+  code           String       @unique
+  discountType   DiscountType
+  discountValue  Rupiah
+  maxDiscount    Rupiah?
+  minTransaction Rupiah       @default(0)
+  quota          Int?
+  usedCount      Int          @default(0)
+  startsAt       DateTime
+  endsAt         DateTime
+  isActive       Boolean      @default(true)
+
+  rentals Rental[]
+
+  @@map("promos")
+}
+
+model Rental {
+  id             Uuid              @id @onCreate(uuid(7))
+  code           String            @unique
+  userId         Uuid
+  addressId      Uuid?
+  promoId        Uuid?
+  status         RentalStatus      @default(PENDING_PAYMENT)
+  fulfillment    FulfillmentMethod @default(PICKUP)
+  startDate      Date
+  endDate        Date
+  pickedUpAt     DateTime?
+  returnedAt     DateTime?
+  subtotal       Rupiah
+  discountAmount Rupiah            @default(0)
+  deliveryFee    Rupiah            @default(0)
+  depositAmount  Rupiah            @default(0)
+  totalAmount    Rupiah // subtotal - diskon + ongkir + deposit
+  notes          String?
+  cancelReason   String?
+  expiresAt      DateTime? // batas waktu bayar
+  createdAt      temporal.CreatedAt
+  updatedAt      temporal.UpdatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  address   Address?   @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  promo     Promo?     @relation(fields: [promoId], references: [id], onDelete: SetNull)
+  items     RentalItem[]
+  payments  Payment[]
+  penalties Penalty[]
+  inspections Inspection[]
+
+  @@index([userId, status])
+  @@index([startDate, endDate])
+  @@index([status, expiresAt])
+  @@check(expression: sql`"endDate" >= "startDate"`, name: "rentals_date_range")
+  @@check(expression: sql`"totalAmount" >= 0`, name: "rentals_total_positive")
+  @@map("rentals")
+}
+
+model RentalItem {
+  id          Uuid   @id @onCreate(uuid(7))
+  rentalId    Uuid
+  equipmentId Uuid
+  quantity    Int
+  pricePerDay Rupiah // snapshot harga saat transaksi
+  days        Int
+  subtotal    Rupiah
+
+  rental    Rental           @relation(fields: [rentalId], references: [id], onDelete: Cascade)
+  equipment Equipment        @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  units     RentalItemUnit[]
+
+  @@unique([rentalId, equipmentId])
+  @@check(expression: sql`quantity > 0 AND days > 0`, name: "rental_items_positive")
+  @@map("rental_items")
+}
+
+// Unit fisik mana yang dibawa penyewa
+model RentalItemUnit {
+  rentalItemId Uuid
+  unitId       Uuid
+
+  rentalItem RentalItem    @relation(fields: [rentalItemId], references: [id], onDelete: Cascade)
+  unit       EquipmentUnit @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@id([rentalItemId, unitId])
+  @@map("rental_item_units")
+}
+
+// Cek kondisi saat barang keluar dan kembali
+model Inspection {
+  id        Uuid     @id @onCreate(uuid(7))
+  rentalId  Uuid
+  staffId   Uuid
+  isReturn  Boolean
+  notes     String?
+  photoUrls String[]
+  createdAt temporal.CreatedAt
+
+  rental Rental @relation(fields: [rentalId], references: [id], onDelete: Cascade)
+  staff  User   @relation(fields: [staffId], references: [id], onDelete: Restrict)
+
+  @@unique([rentalId, isReturn])
+  @@map("inspections")
+}
+
+model Penalty {
+  id          Uuid        @id @onCreate(uuid(7))
+  rentalId    Uuid
+  type        PenaltyType
+  amount      Rupiah
+  description String?
+  isSettled   Boolean     @default(false)
+  createdAt   temporal.CreatedAt
+
+  rental Rental @relation(fields: [rentalId], references: [id], onDelete: Cascade)
+
+  @@map("penalties")
+}
+
+model Review {
+  id          Uuid    @id @onCreate(uuid(7))
+  userId      Uuid
+  equipmentId Uuid
+  rating      Int
+  comment     String?
+  createdAt   temporal.CreatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, equipmentId])
+  @@check(expression: sql`rating BETWEEN 1 AND 5`, name: "reviews_rating_range")
+  @@map("reviews")
+}
+
+// ───────────── PAYMENT GATEWAY ─────────────
+
+model Payment {
+  id              Uuid            @id @onCreate(uuid(7))
+  rentalId        Uuid
+  orderId         String          @unique // order_id / external_id yang dikirim ke gateway
+  provider        PaymentProvider
+  purpose         PaymentPurpose
+  method          PaymentMethod?
+  channel         String? // contoh: bca_va, gopay, OVO
+  status          PaymentStatus   @default(PENDING)
+  amount          Rupiah
+  gatewayFee      Rupiah          @default(0)
+  currency        String          @default("IDR")
+  transactionId   String? // ID transaksi dari gateway
+  snapToken       String?
+  paymentUrl      String?
+  vaNumber        String?
+  qrString        String?
+  requestPayload  Json(storage: jsonb)?
+  responsePayload Json(storage: jsonb)?
+  expiresAt       DateTime?
+  paidAt          DateTime?
+  createdAt       temporal.CreatedAt
+  updatedAt       temporal.UpdatedAt
+
+  rental   Rental           @relation(fields: [rentalId], references: [id], onDelete: Restrict)
+  webhooks PaymentWebhook[]
+  refunds  Refund[]
+
+  @@unique([provider, transactionId])
+  @@index([status, expiresAt])
+  @@check(expression: sql`amount > 0`, name: "payments_amount_positive")
+  @@map("payments")
+}
+
+// Log semua notifikasi gateway (audit + idempotensi)
+model PaymentWebhook {
+  id             Uuid            @id @onCreate(uuid(7))
+  paymentId      Uuid?
+  provider       PaymentProvider
+  eventKey       String // kunci unik event, mencegah diproses dua kali
+  eventType      String
+  signatureValid Boolean         @default(false)
+  payload        Json(storage: jsonb)
+  processedAt    DateTime?
+  errorMessage   String?
+  receivedAt     DateTime        @default(now())
+
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, eventKey])
+  @@map("payment_webhooks")
+}
+
+model Refund {
+  id              Uuid         @id @onCreate(uuid(7))
+  paymentId       Uuid
+  refundKey       String       @unique
+  amount          Rupiah
+  reason          String?
+  status          RefundStatus @default(REQUESTED)
+  gatewayRefundId String?
+  responsePayload Json(storage: jsonb)?
+  processedAt     DateTime?
+  createdAt       temporal.CreatedAt
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@check(expression: sql`amount > 0`, name: "refunds_amount_positive")
+  @@map("refunds")
 }
